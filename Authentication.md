@@ -92,6 +92,9 @@ Sign in through an external OpenID Connect provider such as **Pocket ID**, **Aut
 ### Mapping modes
 
 - **Identity → one profile (mapped)** — each external identity maps to exactly one profile. Profile switching is disabled (you sign out to change profile). Choose the **identity claim** (default `preferred_username`) and, in the profile table, enter the claim value that maps to each profile. Optionally enable **auto-create a profile on first login** to create a profile automatically for unknown identities.
+  - The first identity that signs in to a profile is **bound** to it by the provider's issuer and subject (`sub`). From then on that identity keeps the profile even if its email or username changes, and no other account can take the profile by presenting the same claim value.
+  - With the `email` claim, the provider must mark the email as verified (`email_verified`); unverified addresses are refused.
+  - Changing a profile's mapped value releases its binding, and the next identity that presents the new value claims it. Changing the **Issuer URL** releases every binding. To hand a profile to a new account (for example after recreating it at the provider), map the profile to the new account's value, or clear the value, save, and enter it again.
 - **Gateway → profile picker** — OIDC only guards the front door. After signing in, everyone sees the profile picker and can switch freely (similar to **Shared**).
 
 For active profile-bound methods (**Login per profile**, **OIDC**, and **Proxy header**), an administrator can hide other profile names from the profile picker. The signed-in profile remains visible, and administrators can still manage every profile in Settings. This instance-local authentication preference is not included in portable backups.
@@ -124,6 +127,8 @@ This works in both mapping modes. Group administrators cannot change authenticat
 - **`404` on `/.well-known/openid-configuration`** — wrong **Issuer URL**; for Authentik use `https://<host>/application/o/<slug>/` (trailing slash).
 - **"Invalid redirect URI"** — add the wizard's **Redirect URI** verbatim to the provider, and set `APP_URL` to your public `https://` URL so the callback isn't generated as `http://`.
 - **`no profile mapped to this identity`** (mapped mode) — the identity claim value doesn't match any profile's mapped value; fix the claim or the mapping, or enable auto-create.
+- **`identity email is not verified`** (mapped mode, `email` claim) — verify the address at the provider, or have the provider send `email_verified: true` in the ID token.
+- **`profile is bound to another identity`** (mapped mode) — a different provider account already signed in to that profile. If the profile should move to this account, change or re-enter its mapped value as described in [Mapping modes](#mapping-modes).
 
 ---
 
@@ -148,6 +153,8 @@ Profile switching is disabled internally — the profile menu offers a sign-out 
 
 Passkeys (WebAuthn) are supported for the **Shared** and **Login per profile** methods, alongside or instead of passwords.
 
+- A passkey is tied to where it was added: a passkey added from **Authentication settings** belongs to the shared household login and signs in only while **Shared** is active; a passkey a profile added for itself signs in only while **Login per profile** is active.
+- Adding a passkey requires a signed-in session: the primary profile for the shared login, or the profile the passkey is for.
 - The WebAuthn Relying Party ID and origin are derived from the request host. Behind a reverse proxy, set [`APP_URL`](Configuration) (and `WEBAUTHN_RP_ID` if needed) so registration and login validate against the correct domain.
 - Passkeys require a secure context (HTTPS, or `localhost`).
 
